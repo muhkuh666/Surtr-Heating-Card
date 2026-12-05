@@ -1,3 +1,5 @@
+<img src="images/icon.png" width="96" align="right" alt="Surtr">
+
 # 🔥 Surtr Heating Card
 
 **Advanced Heating Card for Wolf boilers – flame, flow, cycles & consumption**
