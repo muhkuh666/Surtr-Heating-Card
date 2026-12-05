@@ -4,7 +4,7 @@
  * https://github.com/muhkuh666/Surtr-Heating-Card
  * MIT © muhkuh666
  */
-const SURTR_VERSION = '0.2.1';
+const SURTR_VERSION = '0.2.2';
 
 /* ------------------------------------------------------------------ *
  * Entity roles – auto detected from ISM7MQTT entity ids
@@ -891,6 +891,7 @@ class SurtrHeatingCard extends HTMLElement {
   _css(th) {
     return `
     :host { --s-a:${th.a}; --s-b:${th.b}; --s-c:${th.c}; --s-bg1:${th.bg1}; --s-bg2:${th.bg2};
+      --s-surf:color-mix(in srgb, currentColor 6%, transparent); --s-surf2:color-mix(in srgb, currentColor 10%, transparent); --s-line:color-mix(in srgb, currentColor 12%, transparent);
       --s-ok:#43a047; --s-warn:#f9a825; --s-bad:#e53935; --s-cold:#4fc3f7; }
     ha-card { display:block; border-radius:var(--ha-card-border-radius, 12px); position:relative; overflow:hidden; padding:14px 14px 12px; color:var(--primary-text-color);
       background: radial-gradient(120% 80% at 15% 0%, color-mix(in srgb, var(--s-bg1) 85%, transparent), transparent 60%),
@@ -915,20 +916,22 @@ class SurtrHeatingCard extends HTMLElement {
     .ttl .s { font-size:.8em; opacity:.65; }
     .chips { display:flex; gap:6px; flex-wrap:wrap; }
     .chip { display:inline-flex; align-items:center; gap:4px; padding:4px 10px; border-radius:999px; font-size:.8em; cursor:pointer;
-      background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.12); }
+      background:var(--s-surf2); border:1px solid var(--s-line); }
     .chip ha-icon { --mdc-icon-size:16px; }
     .chip.hot { background:color-mix(in srgb, var(--s-a) 30%, transparent); border-color:var(--s-a); box-shadow:0 0 12px -2px var(--s-a); }
     .chip.ok ha-icon { color:var(--s-ok); } .chip.warn { border-color:var(--s-warn); } .chip.bad { border-color:var(--s-bad); background:rgba(229,57,53,.2); }
-    .tabs { position:relative; display:flex; gap:4px; margin:12px 0 10px; padding:4px; border-radius:12px; background:rgba(0,0,0,.25); overflow-x:auto; }
-    .tab { flex:1; display:flex; align-items:center; justify-content:center; gap:6px; border:0; background:transparent; color:inherit; opacity:.6;
+    .tabs { position:relative; display:flex; gap:4px; margin:12px 0 10px; padding:0 0 6px; background:transparent; border-bottom:1px solid var(--s-line); }
+    .tab { flex:1 1 auto; min-width:0; display:flex; align-items:center; justify-content:center; gap:6px; border:0; background:transparent; color:inherit; opacity:.6;
       padding:7px 8px; border-radius:9px; cursor:pointer; font:inherit; font-size:.85em; white-space:nowrap; transition:all .2s; }
     .tab ha-icon { --mdc-icon-size:18px; }
     .tab.on { opacity:1; background:linear-gradient(135deg, color-mix(in srgb, var(--s-a) 45%, transparent), color-mix(in srgb, var(--s-c) 30%, transparent));
       box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--s-a) 60%, transparent); }
-    @container (max-width: 420px) { .tab span { display:none; } }
+    .tab span { overflow:hidden; text-overflow:ellipsis; }
+    .tab:hover { opacity:.9; background:var(--s-surf); }
+    @container (max-width: 640px) { .tab:not(.on) span { display:none; } .tab:not(.on) { flex:0 0 auto; padding:7px 10px; } .tab.on { flex:1 1 auto; } }
     .body { position:relative; container-type:inline-size; }
     .hints { position:relative; display:flex; flex-direction:column; gap:4px; margin-bottom:8px; }
-    .hint { display:flex; align-items:center; gap:8px; font-size:.82em; padding:6px 10px; border-radius:8px; background:rgba(255,255,255,.05); border-left:3px solid #888; }
+    .hint { display:flex; align-items:center; gap:8px; font-size:.82em; padding:6px 10px; border-radius:8px; background:var(--s-surf); border-left:3px solid #888; }
     .hint ha-icon { --mdc-icon-size:18px; }
     .hint.bad { border-color:var(--s-bad); } .hint.bad ha-icon { color:var(--s-bad); }
     .hint.warn { border-color:var(--s-warn); } .hint.warn ha-icon { color:var(--s-warn); }
@@ -937,9 +940,9 @@ class SurtrHeatingCard extends HTMLElement {
     @container (max-width: 480px) { .live, .ww, .takt { grid-template-columns:1fr; } }
     .scene svg { width:100%; height:auto; display:block; }
     .tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(118px, 1fr)); gap:8px; }
-    .tile { padding:8px 10px; border-radius:12px; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08); cursor:pointer;
+    .tile { padding:8px 10px; border-radius:12px; background:var(--s-surf); border:1px solid var(--s-surf2); cursor:pointer;
       transition:transform .15s, background .2s; backdrop-filter: blur(4px); }
-    .tile:hover { transform:translateY(-1px); background:rgba(255,255,255,.08); }
+    .tile:hover { transform:translateY(-1px); background:var(--s-surf2); }
     .tl { display:flex; align-items:center; gap:5px; font-size:.75em; opacity:.7; }
     .tl ha-icon { --mdc-icon-size:15px; }
     .tv { font-size:1.4em; font-weight:600; margin-top:2px; font-variant-numeric:tabular-nums; }
@@ -950,7 +953,7 @@ class SurtrHeatingCard extends HTMLElement {
     .tile.cold .tv { color:var(--s-cold); }
     .tile.warnv, .tip.warnv { border-color:var(--s-warn); } .tile.warnv .tv { color:var(--s-warn); }
     .tile.okv .tv { color:var(--s-ok); }
-    .bar { height:5px; border-radius:3px; background:rgba(255,255,255,.1); margin-top:5px; overflow:hidden; }
+    .bar { height:5px; border-radius:3px; background:var(--s-line); margin-top:5px; overflow:hidden; }
     .bar i { display:block; height:100%; border-radius:3px; background:linear-gradient(90deg, var(--s-c), var(--s-a), var(--s-b)); transition:width .8s; }
     /* boiler svg */
     .pipe { fill:none; stroke-width:7; stroke-linecap:round; }
@@ -970,7 +973,7 @@ class SurtrHeatingCard extends HTMLElement {
     .pulse { animation:breathe 2.5s ease-in-out infinite; }
     .flame.mini { overflow:visible; }
     /* pressure */
-    .pressure { margin-top:12px; padding:8px 10px; border-radius:12px; background:rgba(255,255,255,.04); cursor:pointer; }
+    .pressure { margin-top:12px; padding:8px 10px; border-radius:12px; background:var(--s-surf); cursor:pointer; }
     .pl { display:flex; align-items:center; gap:6px; font-size:.8em; opacity:.85; }
     .pl ha-icon { --mdc-icon-size:16px; } .pl b { margin-left:auto; font-size:1.1em; }
     .pl b.ok { color:var(--s-ok); } .pl b.warn { color:var(--s-warn); } .pl b.bad { color:var(--s-bad); }
@@ -979,7 +982,7 @@ class SurtrHeatingCard extends HTMLElement {
     .pn { position:absolute; top:-4px; width:4px; height:16px; margin-left:-2px; border-radius:2px; background:#fff; box-shadow:0 0 8px #fff; transition:left .8s; }
     .ps { display:flex; justify-content:space-between; font-size:.68em; opacity:.5; }
     /* chart */
-    .chart { margin-top:12px; padding:8px 10px 10px; border-radius:12px; background:rgba(0,0,0,.22); }
+    .chart { margin-top:12px; padding:8px 10px 10px; border-radius:12px; background:var(--s-surf); }
     .chart.loading { font-size:.8em; opacity:.6; text-align:center; }
     .legend { display:flex; gap:12px; flex-wrap:wrap; font-size:.72em; opacity:.8; margin-bottom:6px; }
     .legend i { display:inline-block; width:10px; height:3px; border-radius:2px; margin-right:4px; vertical-align:middle; }
@@ -987,7 +990,7 @@ class SurtrHeatingCard extends HTMLElement {
     .legend em { margin-left:auto; font-style:normal; opacity:.6; }
     .lc { position:relative; }
     .lc svg { width:100%; height:110px; display:block; }
-    .lc .grid { stroke:rgba(255,255,255,.07); stroke-width:1; vector-effect:non-scaling-stroke; }
+    .lc .grid { stroke:var(--s-surf2); stroke-width:1; vector-effect:non-scaling-stroke; }
     .lc .moda { fill:color-mix(in srgb, var(--s-a) 22%, transparent); }
     .ymax, .ymin { position:absolute; left:2px; font-size:.65em; opacity:.5; }
     .ymax { top:0; } .ymin { bottom:0; }
@@ -1001,13 +1004,14 @@ class SurtrHeatingCard extends HTMLElement {
     /* ww */
     .tankwrap { display:flex; justify-content:center; }
     .tank { width:min(160px, 100%); height:auto; cursor:pointer; }
-    .tank .big, .gauge .big { font-size:26px; font-weight:700; fill:#fff; }
+    .tank .big { font-size:26px; font-weight:700; fill:#fff; }
+    .gauge .big { font-size:26px; font-weight:700; fill:currentColor; }
     .bubbles circle { fill:rgba(255,255,255,.5); animation:bubble 2.4s ease-in infinite; }
     .bubbles circle:nth-child(2) { animation-delay:.8s; } .bubbles circle:nth-child(3) { animation-delay:1.5s; }
     /* takt */
     .gwrap { display:flex; justify-content:center; }
     .gauge { width:min(200px, 100%); }
-    .gauge .gbg { fill:none; stroke:rgba(255,255,255,.08); stroke-width:12; stroke-dasharray:${(2 * Math.PI * 52 * 0.75).toFixed(1)} 999; transform:rotate(135deg); transform-origin:70px 70px; stroke-linecap:round; }
+    .gauge .gbg { fill:none; stroke:var(--s-surf2); stroke-width:12; stroke-dasharray:${(2 * Math.PI * 52 * 0.75).toFixed(1)} 999; transform:rotate(135deg); transform-origin:70px 70px; stroke-linecap:round; }
     .gauge .gfg { fill:none; stroke-width:12; stroke-linecap:round; transition:stroke-dasharray 1s; }
     .gauge.ok .gfg { stroke:var(--s-ok); } .gauge.warn .gfg { stroke:var(--s-warn); } .gauge.bad .gfg { stroke:var(--s-bad); filter:drop-shadow(0 0 4px var(--s-bad)); }
     .gauge.na .gfg { stroke:#666; }
@@ -1017,21 +1021,21 @@ class SurtrHeatingCard extends HTMLElement {
     .gauge.ok .lvl { fill:var(--s-ok); } .gauge.warn .lvl { fill:var(--s-warn); } .gauge.bad .lvl { fill:var(--s-bad); }
     /* params */
     .pgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:10px; }
-    .params { margin-top:12px; padding:8px 10px; border-radius:12px; background:rgba(255,255,255,.04); }
+    .params { margin-top:12px; padding:8px 10px; border-radius:12px; background:var(--s-surf); }
     .pgrid .params { margin-top:0; }
     .ph { display:flex; align-items:center; gap:6px; font-size:.78em; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--s-b); margin-bottom:4px; }
     .ph ha-icon { --mdc-icon-size:16px; }
-    .prow { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 0; font-size:.82em; border-bottom:1px solid rgba(255,255,255,.05); cursor:pointer; }
+    .prow { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 0; font-size:.82em; border-bottom:1px solid var(--s-surf); cursor:pointer; }
     .prow:last-child { border-bottom:0; }
     .prow span { opacity:.75; } .prow b { font-weight:600; white-space:nowrap; }
     .prow.edit { cursor:default; }
     .ctl { display:flex; align-items:center; gap:4px; }
-    .ctl input, .ctl select { width:70px; background:rgba(0,0,0,.35); color:inherit; border:1px solid rgba(255,255,255,.15); border-radius:6px; padding:4px 6px; font:inherit; }
+    .ctl input, .ctl select { width:70px; background:var(--s-surf2); color:inherit; border:1px solid var(--s-line); border-radius:6px; padding:4px 6px; font:inherit; }
     .ctl select { width:auto; max-width:140px; }
     .ctl em { font-style:normal; opacity:.6; font-size:.9em; min-width:18px; }
     .ctl button { display:flex; border:0; border-radius:6px; padding:3px; cursor:pointer; background:var(--s-a); color:#fff; }
     .ctl button ha-icon { --mdc-icon-size:16px; }
-    .tip { display:flex; align-items:center; gap:6px; margin:8px 0; padding:8px 10px; font-size:.75em; opacity:.8; border-radius:8px; background:rgba(255,255,255,.04); border:1px solid transparent; }
+    .tip { display:flex; align-items:center; gap:6px; margin:8px 0; padding:8px 10px; font-size:.75em; opacity:.8; border-radius:8px; background:var(--s-surf); border:1px solid transparent; }
     .tip ha-icon { --mdc-icon-size:16px; }
     .params .tip { margin:8px 0 2px; }
     .empty { display:flex; align-items:center; gap:12px; padding:18px; font-size:.85em; opacity:.8; }
