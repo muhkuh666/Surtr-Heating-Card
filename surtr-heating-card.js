@@ -4,7 +4,7 @@
  * https://github.com/muhkuh666/Surtr-Heating-Card
  * MIT © muhkuh666
  */
-const SURTR_VERSION = '0.2.0';
+const SURTR_VERSION = '0.2.1';
 
 /* ------------------------------------------------------------------ *
  * Entity roles – auto detected from ISM7MQTT entity ids
@@ -63,6 +63,7 @@ const SURTR_DEFAULTS = {
   optimizer_entity: 'sensor.surtr_optimizer_efficiency_score',
   eff_days: 30,
   show_header_chips: true,
+  show_logo: true,
   show_hints: true,
   show_chart: true,
   animations: true,
@@ -173,7 +174,7 @@ class SurtrHeatingCard extends HTMLElement {
         { type: 'expandable', name: '', title: 'Reiter & Anzeige', flatten: true, schema: [
           { type: 'grid', name: '', schema: [
             bool('show_live'), bool('show_ww'), bool('show_takt'), bool('show_gas'), bool('show_eff'), bool('show_expert'),
-            bool('show_header_chips'), bool('show_hints'), bool('show_chart'), bool('animations'), bool('hide_unknown'),
+            bool('show_logo'), bool('show_header_chips'), bool('show_hints'), bool('show_chart'), bool('animations'), bool('hide_unknown'),
           ] },
           num('history_hours', 1, 168, 1, 'h'),
         ] },
@@ -447,7 +448,7 @@ class SurtrHeatingCard extends HTMLElement {
       <ha-card class="${anim} ${burner ? 'burning' : ''}">
         <div class="glow"></div>
         <div class="head">
-          <div class="logo">${this._flameSvg(burner ? Math.max(30, this._num('modulation') || 30) : 0, 'mini')}</div>
+          ${c.show_logo ? `<div class="logo ${burner ? 'on' : 'off'}" data-more="${this._id('brenner') || ''}">${this._logoSvg()}</div>` : ''}
           <div class="ttl"><div class="t">${this._esc(c.title)}</div><div class="s">${this._esc(sub)}</div></div>
           ${c.show_header_chips && found ? `<div class="chips">
             <span class="chip ${burner ? 'hot' : ''}" data-more="${this._id('brenner') || ''}"><ha-icon icon="${burner ? 'mdi:fire' : 'mdi:fire-off'}"></ha-icon>${burner ? this._fmt(this._num('modulation'), 0) + ' %' : 'Aus'}</span>
@@ -538,6 +539,33 @@ class SurtrHeatingCard extends HTMLElement {
       <div class="pt"><span class="pz" style="left:${x(c.pressure_min)}%;width:${x(c.pressure_max) - x(c.pressure_min)}%"></span><span class="pn ${lvl}" style="left:${x(p)}%"></span></div>
       <div class="ps"><span>0</span><span>${this._fmt(c.pressure_min, 1)}</span><span>${this._fmt(c.pressure_max, 1)}</span><span>${this._fmt(sc, 1)}</span></div>
     </div>`;
+  }
+
+  _logoSvg() {
+    return `<svg viewBox="0 0 256 256">
+      <defs>
+        <radialGradient id="lgbg" cx="50%" cy="80%" r="85%"><stop offset="0" stop-color="#5a1a06"/><stop offset=".55" stop-color="#1f0904"/><stop offset="1" stop-color="#0c0503"/></radialGradient>
+        <linearGradient id="lgfo" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff3b00"/><stop offset=".5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#e53935"/></linearGradient>
+        <linearGradient id="lgfm" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffb020"/><stop offset="1" stop-color="#ff5a1f"/></linearGradient>
+        <linearGradient id="lgfi" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fffbe6"/><stop offset=".6" stop-color="#ffe08a"/><stop offset="1" stop-color="#ffb020"/></linearGradient>
+        <linearGradient id="lgbl" x1="0" x2="1"><stop offset="0" stop-color="#fff3d6"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#ffd27a"/></linearGradient>
+        <filter id="lggl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+      </defs>
+      <rect width="256" height="256" rx="56" fill="url(#lgbg)"/>
+      <rect x="3" y="3" width="250" height="250" rx="53" fill="none" stroke="#ff7a1a33" stroke-width="2"/>
+      <ellipse class="lg-glow" cx="128" cy="200" rx="70" ry="22" fill="#ff5a1f" opacity=".45" filter="url(#lggl)"/>
+      <g class="lg-fl">
+        <path fill="url(#lgfo)" d="M128 218 C78 218 58 182 70 146 C78 122 96 112 98 86 C112 100 116 116 114 130 C124 110 126 78 140 40 C152 74 176 96 186 128 C196 160 182 218 128 218 Z"/>
+        <path class="lg-fl2" fill="url(#lgfm)" d="M128 214 C96 214 84 188 92 162 C98 144 110 138 112 120 C120 130 122 140 120 150 C130 132 134 110 142 86 C152 112 166 130 170 152 C176 186 160 214 128 214 Z"/>
+        <path class="lg-fl3" fill="url(#lgfi)" d="M128 210 C110 210 102 194 108 178 C112 168 120 162 122 150 C128 158 130 166 128 174 C136 164 140 152 142 138 C150 156 156 170 154 184 C152 200 142 210 128 210 Z"/>
+      </g>
+      <g class="lg-sg" filter="url(#lggl)" opacity=".8"><path d="M128 30 L136 52 L136 178 L120 178 L120 52 Z" fill="#ffd27a"/></g>
+      <path d="M128 28 L135 50 L135 176 L121 176 L121 50 Z" fill="url(#lgbl)"/>
+      <path d="M128 36 L128 172" stroke="#ff9a3c" stroke-width="2" opacity=".7"/>
+      <rect x="98" y="176" width="60" height="10" rx="4" fill="#2a1208" stroke="#ffb020" stroke-width="2.5"/>
+      <rect x="122" y="186" width="12" height="24" rx="3" fill="#2a1208" stroke="#ffb020" stroke-width="2"/>
+      <circle cx="128" cy="216" r="7" fill="#ffb020"/>
+    </svg>`;
   }
 
   _flameSvg(mod, cls = '') {
@@ -872,8 +900,15 @@ class SurtrHeatingCard extends HTMLElement {
       opacity:.0; transition:opacity 1s; pointer-events:none; }
     ha-card.burning .glow { opacity:.22; animation:breathe 4s ease-in-out infinite; }
     .head { position:relative; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-    .logo { width:34px; height:38px; color:#999; }
-    .logo svg { width:100%; height:100%; }
+    .logo { width:46px; height:46px; flex:none; cursor:pointer; border-radius:12px; transition:filter .6s, box-shadow .6s; }
+    .logo svg { width:100%; height:100%; display:block; }
+    .logo.on { box-shadow:0 0 18px -4px var(--s-a); }
+    .logo.off { filter:grayscale(.85) brightness(.75); }
+    .logo .lg-fl, .logo .lg-fl2, .logo .lg-fl3 { transform-box:fill-box; transform-origin:50% 100%; }
+    .logo.on .lg-fl { animation:flicker 1.8s ease-in-out infinite; }
+    .logo.on .lg-fl2 { animation:flicker 1.2s ease-in-out infinite reverse; }
+    .logo.on .lg-fl3 { animation:flicker .8s ease-in-out infinite; }
+    .logo.on .lg-sg, .logo.on .lg-glow { animation:breathe 2.2s ease-in-out infinite; }
     .ttl { flex:1; min-width:120px; }
     .ttl .t { font-size:1.35em; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
       background:linear-gradient(90deg, var(--s-b), var(--s-a), var(--s-c)); -webkit-background-clip:text; background-clip:text; color:transparent; }
@@ -1014,7 +1049,7 @@ class SurtrHeatingCard extends HTMLElement {
 const SURTR_LABELS = {
   title: 'Titel', subtitle: 'Untertitel (leer = automatisch)', default_tab: 'Start-Reiter', theme: 'Farbschema',
   show_live: 'Reiter Live', show_ww: 'Reiter Warmwasser', show_takt: 'Reiter Takt-Analyse', show_gas: 'Reiter Verbrauch', show_eff: 'Reiter Effizienz', optimizer_entity: 'Surtr-Optimizer-Score-Sensor', eff_days: 'Verlauf Effizienz', show_expert: 'Reiter Experte',
-  show_header_chips: 'Status-Chips im Kopf', show_hints: 'Hinweise/Warnungen', show_chart: 'Verlaufsdiagramme', animations: 'Animationen',
+  show_logo: 'Surtr-Logo im Kopf', show_header_chips: 'Status-Chips im Kopf', show_hints: 'Hinweise/Warnungen', show_chart: 'Verlaufsdiagramme', animations: 'Animationen',
   hide_unknown: '„Unbekannt“-Werte ausblenden', history_hours: 'Verlauf (Stunden)',
   prefix: 'Entitäts-Präfix (leer = automatisch, z. B. wolf_cgb2_0x3)',
   ww_legionella_entity: 'Zeitpunkt letzte Aufheizung ≥ 65 °C (input_datetime/sensor)', ww_legionella_temp: 'Legionellen-Temperatur', ww_legionella_days: 'Warnung nach',
