@@ -1,0 +1,6 @@
+{
+  "name": "Surtr Heating Card",
+  "filename": "surtr-heating-card.js",
+  "render_readme": true,
+  "homeassistant": "2024.12.0"
+}
