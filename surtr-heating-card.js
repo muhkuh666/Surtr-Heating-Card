@@ -4,7 +4,7 @@
  * https://github.com/muhkuh666/Surtr-Heating-Card
  * MIT © muhkuh666
  */
-const SURTR_VERSION = '0.1.0';
+const SURTR_VERSION = '0.2.0';
 
 /* ------------------------------------------------------------------ *
  * Entity roles – auto detected from ISM7MQTT entity ids
@@ -59,6 +59,9 @@ const SURTR_DEFAULTS = {
   show_takt: true,
   show_gas: true,
   show_expert: true,
+  show_eff: true,
+  optimizer_entity: 'sensor.surtr_optimizer_efficiency_score',
+  eff_days: 30,
   show_header_chips: true,
   show_hints: true,
   show_chart: true,
@@ -149,7 +152,7 @@ class SurtrHeatingCard extends HTMLElement {
   static getConfigForm() {
     const tabOpts = [
       { value: 'live', label: 'Live' }, { value: 'ww', label: 'Warmwasser' },
-      { value: 'takt', label: 'Takt-Analyse' }, { value: 'gas', label: 'Verbrauch' }, { value: 'expert', label: 'Experte' },
+      { value: 'takt', label: 'Takt-Analyse' }, { value: 'gas', label: 'Verbrauch' }, { value: 'eff', label: 'Effizienz' }, { value: 'expert', label: 'Experte' },
     ];
     const ent = (k, domain) => ({ name: 'entity_' + k, selector: { entity: domain ? { domain } : {} } });
     const num = (name, min, max, step, unit) => ({ name, selector: { number: { min, max, step, mode: 'box', unit_of_measurement: unit } } });
@@ -169,7 +172,7 @@ class SurtrHeatingCard extends HTMLElement {
         ] },
         { type: 'expandable', name: '', title: 'Reiter & Anzeige', flatten: true, schema: [
           { type: 'grid', name: '', schema: [
-            bool('show_live'), bool('show_ww'), bool('show_takt'), bool('show_gas'), bool('show_expert'),
+            bool('show_live'), bool('show_ww'), bool('show_takt'), bool('show_gas'), bool('show_eff'), bool('show_expert'),
             bool('show_header_chips'), bool('show_hints'), bool('show_chart'), bool('animations'), bool('hide_unknown'),
           ] },
           num('history_hours', 1, 168, 1, 'h'),
@@ -205,6 +208,10 @@ class SurtrHeatingCard extends HTMLElement {
             num('gas_unit_kwh_factor', 1, 15, 0.01, 'kWh/m³'), num('gas_price', 0, 1, 0.0001, '/kWh'),
             { name: 'currency', selector: { text: {} } },
           ] },
+        ] },
+        { type: 'expandable', name: '', title: 'Effizienz (Surtr Optimizer)', flatten: true, schema: [
+          { name: 'optimizer_entity', selector: { entity: { domain: 'sensor' } } },
+          num('eff_days', 7, 60, 1, 'Tage'),
         ] },
         { type: 'expandable', name: '', title: 'Grenzwerte', flatten: true, schema: [
           { type: 'grid', name: '', schema: [
@@ -256,6 +263,7 @@ class SurtrHeatingCard extends HTMLElement {
     if (c.show_ww) t.push('ww');
     if (c.show_takt) t.push('takt');
     if (c.show_gas) t.push('gas');
+    if (c.show_eff) t.push('eff');
     if (c.show_expert) t.push('expert');
     return t.length ? t : ['live'];
   }
@@ -396,7 +404,7 @@ class SurtrHeatingCard extends HTMLElement {
   _signature() {
     const ids = [...Object.values(this._resolved ? this._resolved.map : {}), ...(this._resolved ? this._resolved.params : []),
       this._config.ww_legionella_entity, this._config.starts_today_entity,
-      this._config.gas_today, this._config.gas_week, this._config.gas_month, this._config.gas_year, this._config.gas_last];
+      this._config.gas_today, this._config.optimizer_entity, this._config.gas_week, this._config.gas_month, this._config.gas_year, this._config.gas_last];
     return this._tab + '|' + this._histTs + '|' + ids.map((id) => (id && this._hass.states[id] ? this._hass.states[id].state : '')).join('|');
   }
 
@@ -416,15 +424,15 @@ class SurtrHeatingCard extends HTMLElement {
     const an = this._analysis();
     const tabs = this._tabs();
     if (!tabs.includes(this._tab)) this._tab = tabs[0];
-    const labels = { live: 'Live', ww: 'Warmwasser', takt: 'Takt', gas: 'Verbrauch', expert: 'Experte' };
-    const icons = { live: 'mdi:fire', ww: 'mdi:water-boiler', takt: 'mdi:sine-wave', gas: 'mdi:meter-gas', expert: 'mdi:tune-vertical' };
+    const labels = { live: 'Live', ww: 'Warmwasser', takt: 'Takt', gas: 'Verbrauch', eff: 'Effizienz', expert: 'Experte' };
+    const icons = { live: 'mdi:fire', ww: 'mdi:water-boiler', takt: 'mdi:sine-wave', gas: 'mdi:meter-gas', eff: 'mdi:leaf', expert: 'mdi:tune-vertical' };
     const burner = this._on('brenner');
     const found = this._resolved && Object.keys(this._resolved.map).length;
     let body;
     if (!found) {
       body = `<div class="empty"><ha-icon icon="mdi:fire-alert"></ha-icon><div>Keine Wolf-Entitäten gefunden.<br>Bitte im Editor ein Präfix (z. B. <code>wolf_cgb2_0x3</code>) oder die Entitäten angeben.</div></div>`;
     } else {
-      body = { live: () => this._rLive(an), ww: () => this._rWW(), takt: () => this._rTakt(an), gas: () => this._rGas(), expert: () => this._rExpert() }[this._tab]();
+      body = { live: () => this._rLive(an), ww: () => this._rWW(), takt: () => this._rTakt(an), gas: () => this._rGas(), eff: () => this._rEff(), expert: () => this._rExpert() }[this._tab]();
     }
     const fw = this._st('firmware');
     const sub = c.subtitle || ['Wolf CGB-2', fw ? 'FW ' + fw : ''].filter(Boolean).join(' · ');
@@ -757,6 +765,65 @@ class SurtrHeatingCard extends HTMLElement {
       ${at != null ? `<div class="tip">Außentemperatur aktuell ${this._fmt(at, 1)} °C – je kälter, desto höher der Tagesverbrauch.</div>` : ''}`;
   }
 
+  /* ---------------- tab: efficiency ---------------- */
+  _rEff() {
+    const c = this._config;
+    const st = this._hass.states[c.optimizer_entity];
+    if (!st) {
+      return `<div class="empty"><ha-icon icon="mdi:leaf-off"></ha-icon><div><b>Surtr Optimizer</b> ist nicht installiert.<br>
+        Die Integration misst Takt, Brennwertanteil und Verbrauch pro Gradtag:
+        <a href="https://github.com/muhkuh666/Surtr-Optimizer" target="_blank">github.com/muhkuh666/Surtr-Optimizer</a></div></div>`;
+    }
+    const a = st.attributes || {};
+    const r7 = a.rolling_7d || {}, r30 = a.rolling_30d || {}, td = a.today || {};
+    const hist = (a.history || []).slice(-(Number(c.eff_days) || 30));
+    const score = parseFloat(st.state);
+    const lvl = isNaN(score) ? 'na' : score >= 75 ? 'ok' : score >= 50 ? 'warn' : 'bad';
+    const R = 52, C = 2 * Math.PI * R;
+    const gauge = `<svg viewBox="0 0 140 140" class="gauge ${lvl}" data-more="${c.optimizer_entity}">
+      <circle cx="70" cy="70" r="${R}" class="gbg"/>
+      <circle cx="70" cy="70" r="${R}" class="gfg" stroke-dasharray="${(C * 0.75 * (isNaN(score) ? 0 : score / 100)).toFixed(1)} ${C.toFixed(1)}" transform="rotate(135 70 70)"/>
+      <text x="70" y="72" class="big" text-anchor="middle">${isNaN(score) ? '–' : Math.round(score)}</text>
+      <text x="70" y="88" class="lbl" text-anchor="middle">Effizienz-Score</text>
+      <text x="70" y="118" class="lvl" text-anchor="middle">${{ ok: 'Effizient', warn: 'Luft nach oben', bad: 'Ineffizient', na: 'Sammelt Daten' }[lvl]}</text></svg>`;
+    // trend vs 30 days: lower is better for kwh/dd & starts, higher for run & cond
+    const trend = (v7, v30, better) => {
+      if (v7 == null || v30 == null || !r30.days || r30.days <= (r7.days || 0)) return '';
+      const d = v30 ? (v7 - v30) / Math.abs(v30) * 100 : 0;
+      if (Math.abs(d) < 3) return '<span class="tr flat">→</span>';
+      const good = better === 'up' ? d > 0 : d < 0;
+      return `<span class="tr ${good ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${this._fmt(Math.abs(d), 0)} %</span>`;
+    };
+    const t = (icon, label, val, unit, sub) => `<div class="tile"><div class="tl"><ha-icon icon="${icon}"></ha-icon>${label}</div><div class="tv">${val}<small>${unit}</small></div>${sub ? `<div class="ts">${sub}</div>` : ''}</div>`;
+    const tiles = [
+      t('mdi:chart-bell-curve', 'kWh pro Gradtag', this._fmt(r7.kwh_per_dd, 2), 'kWh/Kd', `7 Tage ${trend(r7.kwh_per_dd, r30.kwh_per_dd, 'down')}`),
+      t('mdi:timer-outline', 'Ø Laufzeit', this._fmt(r7.avg_run_min, 1), 'min', `7 Tage ${trend(r7.avg_run_min, r30.avg_run_min, 'up')}`),
+      t('mdi:counter', 'Starts / Tag', this._fmt(r7.starts_per_day, 0), '', `7 Tage ${trend(r7.starts_per_day, r30.starts_per_day, 'down')}`),
+      t('mdi:water-percent', 'Brennwertanteil', this._fmt(r7.cond_share, 0), '%', `7 Tage ${trend(r7.cond_share, r30.cond_share, 'up')}`),
+      t('mdi:meter-gas', 'Energie', this._fmt(r7.kwh, 0), 'kWh', `7 Tage · ${this._fmt(r7.degree_days, 0)} Kd`),
+      t('mdi:water-boiler', 'Warmwasser-Starts', this._fmt(r7.ww_start_share, 0), '%', `heute ${td.starts_ww ?? '–'} WW / ${td.starts_hz ?? '–'} HZ`),
+    ].join('');
+    const barRow = (key, label, unit, color, dec, better) => {
+      const vals = hist.map((h) => h[key]).filter((v) => v != null);
+      if (!vals.length) return '';
+      const mx = Math.max(...vals) || 1;
+      const avg = vals.reduce((x, y) => x + y, 0) / vals.length;
+      return `<div class="chart"><div class="legend"><span><i style="background:${color}"></i>${label}</span><em>Ø ${this._fmt(avg, dec)} ${unit}</em></div>
+        <div class="bars">${hist.map((h) => {
+          const v = h[key];
+          const cls = v == null ? '' : (better === 'down' ? v > avg * 1.15 : v < avg * 0.85) ? 'bad' : '';
+          return `<div class="b" title="${h.day}: ${v == null ? '–' : this._fmt(v, dec) + ' ' + unit}${h.ta_mean != null ? ' · Ø ' + this._fmt(h.ta_mean, 1) + ' °C' : ''}"><i class="${cls}" style="height:${v == null ? 0 : (v / mx) * 100}%;${cls ? '' : `background:${color}`}"></i></div>`;
+        }).join('')}</div>
+        <div class="bx"><span>${hist[0] ? hist[0].day.slice(5) : ''}</span><span>${hist.length} Tage</span><span>${hist.length ? hist[hist.length - 1].day.slice(5) : ''}</span></div></div>`;
+    };
+    const charts = hist.length
+      ? barRow('kwh_per_dd', 'kWh pro Gradtag', 'kWh/Kd', 'linear-gradient(0deg,#2e7d32,#9ccc65)', 2, 'down') +
+        barRow('avg_run_min', 'Ø Laufzeit pro Start', 'min', 'linear-gradient(0deg,var(--s-c),var(--s-a))', 1, 'up') +
+        barRow('cond_share', 'Brennwertanteil', '%', 'linear-gradient(0deg,#0277bd,#4fc3f7)', 0, 'up')
+      : `<div class="tip"><ha-icon icon="mdi:progress-clock"></ha-icon> Der Verlauf erscheint nach dem ersten vollständigen Tag. Aussagekräftig wird er nach etwa 7 Tagen.</div>`;
+    return `<div class="takt"><div class="gwrap">${gauge}</div><div class="tiles">${tiles}</div></div>${charts}`;
+  }
+
   /* ---------------- tab: expert ---------------- */
   _rExpert() {
     const c = this._config;
@@ -909,6 +976,8 @@ class SurtrHeatingCard extends HTMLElement {
     .gauge .gfg { fill:none; stroke-width:12; stroke-linecap:round; transition:stroke-dasharray 1s; }
     .gauge.ok .gfg { stroke:var(--s-ok); } .gauge.warn .gfg { stroke:var(--s-warn); } .gauge.bad .gfg { stroke:var(--s-bad); filter:drop-shadow(0 0 4px var(--s-bad)); }
     .gauge.na .gfg { stroke:#666; }
+    .tr { margin-left:4px; font-weight:600; } .tr.up { color:var(--s-ok); } .tr.down { color:var(--s-bad); } .tr.flat { opacity:.6; }
+    .empty a { color:var(--s-b); }
     .gauge .lbl { font-size:9px; } .gauge .lvl { font-size:11px; font-weight:600; fill:currentColor; }
     .gauge.ok .lvl { fill:var(--s-ok); } .gauge.warn .lvl { fill:var(--s-warn); } .gauge.bad .lvl { fill:var(--s-bad); }
     /* params */
@@ -944,7 +1013,7 @@ class SurtrHeatingCard extends HTMLElement {
 
 const SURTR_LABELS = {
   title: 'Titel', subtitle: 'Untertitel (leer = automatisch)', default_tab: 'Start-Reiter', theme: 'Farbschema',
-  show_live: 'Reiter Live', show_ww: 'Reiter Warmwasser', show_takt: 'Reiter Takt-Analyse', show_gas: 'Reiter Verbrauch', show_expert: 'Reiter Experte',
+  show_live: 'Reiter Live', show_ww: 'Reiter Warmwasser', show_takt: 'Reiter Takt-Analyse', show_gas: 'Reiter Verbrauch', show_eff: 'Reiter Effizienz', optimizer_entity: 'Surtr-Optimizer-Score-Sensor', eff_days: 'Verlauf Effizienz', show_expert: 'Reiter Experte',
   show_header_chips: 'Status-Chips im Kopf', show_hints: 'Hinweise/Warnungen', show_chart: 'Verlaufsdiagramme', animations: 'Animationen',
   hide_unknown: '„Unbekannt“-Werte ausblenden', history_hours: 'Verlauf (Stunden)',
   prefix: 'Entitäts-Präfix (leer = automatisch, z. B. wolf_cgb2_0x3)',

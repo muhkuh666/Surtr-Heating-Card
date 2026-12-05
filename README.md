@@ -21,13 +21,14 @@ Benannt nach **Surtr**, dem Feuerriesen aus Muspelheim. Die Karte gehört zur Fa
 | **Warmwasser** | Speicher mit Ist- und Solltemperatur, Ladeanimation, Ventilstellung, Status des BM-2 und Legionellenschutz (Tage seit der letzten Aufheizung auf ≥ 65 °C). |
 | **Takt** | Takt-Ampel (Ø Brennerlaufzeit pro Start), Starts in 24 h und 7 Tagen, Starts pro Stunde als Balken, Gesamtwerte (Starts pro Brennerstunde, Brenneranteil, Betriebsjahre) und die takt-relevanten Parameter. |
 | **Verbrauch** | Gas heute, Woche, Monat, Jahr und letzte Periode, umgerechnet in kWh und Kosten. |
+| **Effizienz** | Mit der Integration [Surtr Optimizer](https://github.com/muhkuh666/Surtr-Optimizer): Effizienz-Score, kWh pro Gradtag (wetterbereinigt), Ø Laufzeit, Starts pro Tag, Brennwertanteil, Warmwasser-Anteil mit Trend gegenüber 30 Tagen und Tagesbalken. |
 | **Experte** | Alle Parameter der Therme (number/select) nach Gruppen sortiert. Auf Wunsch direkt änderbar, mit Sicherheitsabfrage. |
 
 Außerdem zeigt die Karte **automatische Hinweise**, z. B. bei niedrigem Anlagendruck, starkem Takten, zu hoher Spreizung, hoher Abgastemperatur, einem STB-Fehler oder ausgeschaltetem Warmwasser.
 
-| Takt-Analyse | Warmwasser | Experte |
-|---|---|---|
-| ![Takt](images/takt.png) | ![Warmwasser](images/ww.png) | ![Experte](images/expert.png) |
+| Takt-Analyse | Effizienz | Warmwasser | Experte |
+|---|---|---|---|
+| ![Takt](images/takt.png) | ![Effizienz](images/eff.png) | ![Warmwasser](images/ww.png) | ![Experte](images/expert.png) |
 
 ## Installation
 
@@ -59,12 +60,13 @@ Entitäten anderer Wolf-Geräte (z. B. Außentemperatur oder Warmwasser-Status v
 type: custom:surtr-heating-card
 title: Surtr
 theme: ember                 # ember | inferno | muspel | frost | ha
-default_tab: live            # live | ww | takt | gas | expert
+default_tab: live            # live | ww | takt | gas | eff | expert
 history_hours: 24
 show_live: true
 show_ww: true
 show_takt: true
 show_gas: true
+show_eff: true
 show_expert: true
 show_header_chips: true
 show_hints: true
@@ -86,6 +88,9 @@ gas_month: sensor.gas_monat
 gas_unit_kwh_factor: 10.3    # Brennwert × Zustandszahl
 gas_price: 0.11              # pro kWh
 currency: €
+# Effizienz (Surtr Optimizer)
+optimizer_entity: sensor.surtr_optimizer_efficiency_score
+eff_days: 30
 # Grenzwerte
 pressure_min: 1.0
 pressure_max: 2.5
