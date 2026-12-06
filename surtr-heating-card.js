@@ -4,7 +4,7 @@
  * https://github.com/muhkuh666/Surtr-Heating-Card
  * MIT © muhkuh666
  */
-const SURTR_VERSION = '0.2.2';
+const SURTR_VERSION = '0.2.3';
 
 /* ------------------------------------------------------------------ *
  * Entity roles – auto detected from ISM7MQTT entity ids
@@ -69,7 +69,8 @@ const SURTR_DEFAULTS = {
   animations: true,
   theme: 'ember',
   history_hours: 24,
-  pressure_min: 1.0,
+  pressure_min: 1.5,
+  pressure_opt: 2.0,
   pressure_max: 2.5,
   pressure_scale: 3.0,
   takt_good_min: 15,
@@ -216,7 +217,7 @@ class SurtrHeatingCard extends HTMLElement {
         ] },
         { type: 'expandable', name: '', title: 'Grenzwerte', flatten: true, schema: [
           { type: 'grid', name: '', schema: [
-            num('pressure_min', 0, 3, 0.05, 'bar'), num('pressure_max', 0.5, 4, 0.05, 'bar'), num('pressure_scale', 1, 6, 0.5, 'bar'),
+            num('pressure_min', 0, 3, 0.05, 'bar'), num('pressure_opt', 0, 3, 0.05, 'bar'), num('pressure_max', 0.5, 4, 0.05, 'bar'), num('pressure_scale', 1, 6, 0.5, 'bar'),
             num('abgas_warn', 40, 200, 1, '°C'), num('spreizung_tolerance', 0, 20, 0.5, 'K'),
           ] },
           ent('soll_spreizung'), ent('tvmax'),
@@ -384,7 +385,8 @@ class SurtrHeatingCard extends HTMLElement {
     const c = this._config;
     const h = [];
     const p = this._num('druck');
-    if (p != null && p < c.pressure_min) h.push(['bad', `Anlagendruck niedrig (${this._fmt(p, 2)} bar) – Wasser nachfüllen?`]);
+    if (p != null && p < c.pressure_min) h.push(['bad', `Anlagendruck zu niedrig (${this._fmt(p, 2)} bar) – Heizwasser nachfüllen (Ziel ${this._fmt(c.pressure_opt, 1)}–${this._fmt(c.pressure_max, 1)} bar)`]);
+    else if (p != null && p < c.pressure_opt) h.push(['warn', `Anlagendruck ${this._fmt(p, 2)} bar liegt unter dem Sollbereich ${this._fmt(c.pressure_opt, 1)}–${this._fmt(c.pressure_max, 1)} bar`]);
     if (p != null && p > c.pressure_max) h.push(['warn', `Anlagendruck hoch (${this._fmt(p, 2)} bar)`]);
     const stb = this._st('stb');
     if (stb && !/i\.?\s*o|ok|off|aus|normal/i.test(stb)) h.push(['bad', `Sicherheitstemperaturbegrenzer: ${stb}`]);
@@ -439,7 +441,7 @@ class SurtrHeatingCard extends HTMLElement {
     const sub = c.subtitle || ['Wolf CGB-2', fw ? 'FW ' + fw : ''].filter(Boolean).join(' · ');
     const mode = this._st('betriebsart');
     const p = this._num('druck');
-    const pLvl = p == null ? '' : p < c.pressure_min ? 'bad' : p > c.pressure_max ? 'warn' : 'ok';
+    const pLvl = p == null ? '' : p < c.pressure_min ? 'bad' : (p < c.pressure_opt || p > c.pressure_max) ? 'warn' : 'ok';
     const hints = c.show_hints && found ? this._hints(an) : [];
     const anim = c.animations ? '' : 'noanim';
 
@@ -533,11 +535,11 @@ class SurtrHeatingCard extends HTMLElement {
     if (p == null) return '';
     const sc = Number(c.pressure_scale) || 3;
     const x = (v) => Math.max(0, Math.min(100, (v / sc) * 100));
-    const lvl = p < c.pressure_min ? 'bad' : p > c.pressure_max ? 'warn' : 'ok';
+    const lvl = p < c.pressure_min ? 'bad' : (p < c.pressure_opt || p > c.pressure_max) ? 'warn' : 'ok';
     return `<div class="pressure" data-more="${this._id('druck')}">
       <div class="pl"><ha-icon icon="mdi:gauge"></ha-icon>Anlagendruck<b class="${lvl}">${this._fmt(p, 2)} bar</b></div>
-      <div class="pt"><span class="pz" style="left:${x(c.pressure_min)}%;width:${x(c.pressure_max) - x(c.pressure_min)}%"></span><span class="pn ${lvl}" style="left:${x(p)}%"></span></div>
-      <div class="ps"><span>0</span><span>${this._fmt(c.pressure_min, 1)}</span><span>${this._fmt(c.pressure_max, 1)}</span><span>${this._fmt(sc, 1)}</span></div>
+      <div class="pt"><span class="pz w" style="left:${x(c.pressure_min)}%;width:${x(c.pressure_opt) - x(c.pressure_min)}%"></span><span class="pz" style="left:${x(c.pressure_opt)}%;width:${x(c.pressure_max) - x(c.pressure_opt)}%"></span><span class="pn ${lvl}" style="left:${x(p)}%"></span></div>
+      <div class="ps">${[0, c.pressure_min, c.pressure_opt, c.pressure_max, sc].map((v) => `<span style="left:${x(v)}%">${this._fmt(v, 1)}</span>`).join('')}</div>
     </div>`;
   }
 
@@ -694,22 +696,26 @@ class SurtrHeatingCard extends HTMLElement {
       if (isNaN(t)) t = Date.parse(st.last_changed);
       const days = (Date.now() - t) / 86400e3;
       const ok = days <= c.ww_legionella_days;
+      const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+      const dt = new Date(t); dt.setHours(0, 0, 0, 0);
+      const cal = Math.round((d0 - dt) / 86400e3);
+      const ago = isNaN(cal) ? ['–', ''] : cal <= 0 ? ['heute', ''] : cal === 1 ? ['gestern', ''] : ['vor ' + cal, 'Tagen'];
       leg = `<div class="tile ${ok ? 'okv' : 'warnv'}" data-more="${legId}">
-        <div class="tl"><ha-icon icon="mdi:bacteria-outline"></ha-icon>Legionellenschutz ≥ ${c.ww_legionella_temp} °C</div>
-        <div class="tv">${isNaN(days) ? '–' : days < 1 ? 'heute' : this._fmt(days, 0)}<small>${!isNaN(days) && days >= 1 ? (days < 1.5 ? 'Tag her' : 'Tage her') : ''}</small></div>
+        <div class="tl"><ha-icon icon="mdi:bacteria-outline"></ha-icon>≥ ${c.ww_legionella_temp} °C (Legionellen)</div>
+        <div class="tv">${ago[0]}<small>${ago[1]}</small></div>
         <div class="ts">${isNaN(t) ? '' : new Date(t).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}</div></div>`;
     }
     const max = Math.max(70, (soll || 0) + 10, (ww || 0) + 5);
     const pct = ww == null ? 0 : Math.min(1, ww / max);
     const sp = soll == null ? null : Math.min(1, soll / max);
     // tank
-    const tank = `<svg viewBox="0 0 120 190" class="tank" data-more="${this._id('ww') || ''}">
+    const tank = `<svg viewBox="-36 0 192 190" class="tank" data-more="${this._id('ww') || ''}">
       <defs><linearGradient id="wwg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#1e88e5"/><stop offset=".6" stop-color="#ab47bc"/><stop offset="1" stop-color="var(--s-a)"/></linearGradient>
       <clipPath id="tc"><rect x="22" y="14" width="76" height="162" rx="30"/></clipPath></defs>
       <rect x="22" y="14" width="76" height="162" rx="30" fill="#14171b" stroke="#3a3f47" stroke-width="4"/>
       <g clip-path="url(#tc)"><rect x="22" y="${14 + 162 * (1 - pct)}" width="76" height="${162 * pct}" fill="url(#wwg)" class="${charging ? 'pulse' : ''}"/>
       ${charging ? '<g class="bubbles"><circle cx="45" cy="160" r="3"/><circle cx="70" cy="170" r="2"/><circle cx="85" cy="150" r="2.5"/></g>' : ''}</g>
-      ${sp != null ? `<line x1="14" x2="106" y1="${14 + 162 * (1 - sp)}" y2="${14 + 162 * (1 - sp)}" stroke="#fff" stroke-dasharray="4 3" opacity=".7"/><text x="108" y="${10 + 162 * (1 - sp)}" class="lbl" text-anchor="end">Soll</text>` : ''}
+      ${sp != null ? `<line x1="16" x2="108" y1="${14 + 162 * (1 - sp)}" y2="${14 + 162 * (1 - sp)}" stroke="var(--s-b)" stroke-width="1.5" stroke-dasharray="4 3"/><text x="112" y="${18 + 162 * (1 - sp)}" class="slbl">Soll ${this._fmt(soll, 0)}°</text>` : ''}
       <text x="60" y="100" class="big" text-anchor="middle">${this._fmt(ww, 0)}°</text>
     </svg>`;
     const lines = [{ k: 'ww', color: '#b39ddb', label: 'Warmwasser', pts: this._series('ww') }].filter((l) => l.pts.length);
@@ -979,8 +985,11 @@ class SurtrHeatingCard extends HTMLElement {
     .pl b.ok { color:var(--s-ok); } .pl b.warn { color:var(--s-warn); } .pl b.bad { color:var(--s-bad); }
     .pt { position:relative; height:8px; margin:8px 0 4px; border-radius:4px; background:linear-gradient(90deg, var(--s-bad), var(--s-warn) 25%, #555 40%, #555 70%, var(--s-warn) 85%, var(--s-bad)); opacity:.9; }
     .pz { position:absolute; top:0; bottom:0; background:var(--s-ok); border-radius:4px; }
+    .pz.w { background:var(--s-warn); border-radius:4px 0 0 4px; }
     .pn { position:absolute; top:-4px; width:4px; height:16px; margin-left:-2px; border-radius:2px; background:#fff; box-shadow:0 0 8px #fff; transition:left .8s; }
-    .ps { display:flex; justify-content:space-between; font-size:.68em; opacity:.5; }
+    .ps { position:relative; height:1.2em; font-size:.68em; opacity:.55; }
+    .ps span { position:absolute; transform:translateX(-50%); }
+    .ps span:first-child { transform:none; } .ps span:last-child { transform:translateX(-100%); }
     /* chart */
     .chart { margin-top:12px; padding:8px 10px 10px; border-radius:12px; background:var(--s-surf); }
     .chart.loading { font-size:.8em; opacity:.6; text-align:center; }
@@ -1003,7 +1012,8 @@ class SurtrHeatingCard extends HTMLElement {
     .bx { display:flex; justify-content:space-between; font-size:.65em; opacity:.5; margin-top:3px; }
     /* ww */
     .tankwrap { display:flex; justify-content:center; }
-    .tank { width:min(160px, 100%); height:auto; cursor:pointer; }
+    .tank .slbl { font-size:11px; font-weight:600; fill:var(--s-b); }
+    .tank { width:min(220px, 100%); height:auto; cursor:pointer; }
     .tank .big { font-size:26px; font-weight:700; fill:#fff; }
     .gauge .big { font-size:26px; font-weight:700; fill:currentColor; }
     .bubbles circle { fill:rgba(255,255,255,.5); animation:bubble 2.4s ease-in infinite; }
@@ -1060,7 +1070,7 @@ const SURTR_LABELS = {
   starts_today_entity: 'Brennerstarts heute (Zähler/Helfer)', takt_good_min: 'Gut ab Ø Laufzeit', takt_bad_min: 'Schlecht unter Ø Laufzeit', starts_day_warn: 'Warnung ab Starts/Tag',
   gas_today: 'Gas heute', gas_week: 'Gas Woche', gas_month: 'Gas Monat', gas_year: 'Gas Jahr', gas_last: 'Gas letzte Periode (Start→Ende)',
   gas_unit_kwh_factor: 'Umrechnung m³ → kWh', gas_price: 'Gaspreis pro kWh', currency: 'Währung',
-  pressure_min: 'Druck min', pressure_max: 'Druck max', pressure_scale: 'Druck Skala bis', abgas_warn: 'Abgas-Warnung ab', spreizung_tolerance: 'Spreizungs-Toleranz',
+  pressure_min: 'Druck Minimum (rot darunter)', pressure_opt: 'Druck optimal ab',  pressure_max: 'Druck max', pressure_scale: 'Druck Skala bis', abgas_warn: 'Abgas-Warnung ab', spreizung_tolerance: 'Spreizungs-Toleranz',
   expert_edit: 'Parameter bearbeiten erlauben', expert_confirm: 'Vor dem Schreiben nachfragen',
 };
 const SURTR_HELP = {

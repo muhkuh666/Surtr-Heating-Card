@@ -94,7 +94,8 @@ currency: €
 optimizer_entity: sensor.surtr_optimizer_efficiency_score
 eff_days: 30
 # Grenzwerte
-pressure_min: 1.0
+pressure_min: 1.5               # darunter rot
+pressure_opt: 2.0               # Sollbereich ab (Wolf: 2,0–2,5 bar)
 pressure_max: 2.5
 abgas_warn: 80
 # Experte
