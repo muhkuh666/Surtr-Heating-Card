@@ -94,8 +94,8 @@ currency: €
 optimizer_entity: sensor.surtr_optimizer_efficiency_score
 eff_days: 30
 # Grenzwerte
-pressure_min: 1.5               # darunter rot
-pressure_opt: 2.0               # Sollbereich ab (Wolf: 2,0–2,5 bar)
+pressure_min: 1.0               # darunter rot (Störung 107 „Druck HK“ droht)
+pressure_opt: 1.3               # grün ab; Faustregel: Gebäudehöhe in m / 10 + 0,3–0,5 bar
 pressure_max: 2.5
 abgas_warn: 80
 # Experte

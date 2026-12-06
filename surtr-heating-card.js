@@ -4,7 +4,7 @@
  * https://github.com/muhkuh666/Surtr-Heating-Card
  * MIT © muhkuh666
  */
-const SURTR_VERSION = '0.2.3';
+const SURTR_VERSION = '0.2.4';
 
 /* ------------------------------------------------------------------ *
  * Entity roles – auto detected from ISM7MQTT entity ids
@@ -69,8 +69,8 @@ const SURTR_DEFAULTS = {
   animations: true,
   theme: 'ember',
   history_hours: 24,
-  pressure_min: 1.5,
-  pressure_opt: 2.0,
+  pressure_min: 1.0,
+  pressure_opt: 1.3,
   pressure_max: 2.5,
   pressure_scale: 3.0,
   takt_good_min: 15,
@@ -385,7 +385,7 @@ class SurtrHeatingCard extends HTMLElement {
     const c = this._config;
     const h = [];
     const p = this._num('druck');
-    if (p != null && p < c.pressure_min) h.push(['bad', `Anlagendruck zu niedrig (${this._fmt(p, 2)} bar) – Heizwasser nachfüllen (Ziel ${this._fmt(c.pressure_opt, 1)}–${this._fmt(c.pressure_max, 1)} bar)`]);
+    if (p != null && p < c.pressure_min) h.push(['bad', `Anlagendruck zu niedrig (${this._fmt(p, 2)} bar) – Heizwasser nachfüllen, sonst droht Störung 107 „Druck HK“`]);
     else if (p != null && p < c.pressure_opt) h.push(['warn', `Anlagendruck ${this._fmt(p, 2)} bar liegt unter dem Sollbereich ${this._fmt(c.pressure_opt, 1)}–${this._fmt(c.pressure_max, 1)} bar`]);
     if (p != null && p > c.pressure_max) h.push(['warn', `Anlagendruck hoch (${this._fmt(p, 2)} bar)`]);
     const stb = this._st('stb');
@@ -1070,7 +1070,7 @@ const SURTR_LABELS = {
   starts_today_entity: 'Brennerstarts heute (Zähler/Helfer)', takt_good_min: 'Gut ab Ø Laufzeit', takt_bad_min: 'Schlecht unter Ø Laufzeit', starts_day_warn: 'Warnung ab Starts/Tag',
   gas_today: 'Gas heute', gas_week: 'Gas Woche', gas_month: 'Gas Monat', gas_year: 'Gas Jahr', gas_last: 'Gas letzte Periode (Start→Ende)',
   gas_unit_kwh_factor: 'Umrechnung m³ → kWh', gas_price: 'Gaspreis pro kWh', currency: 'Währung',
-  pressure_min: 'Druck Minimum (rot darunter)', pressure_opt: 'Druck optimal ab',  pressure_max: 'Druck max', pressure_scale: 'Druck Skala bis', abgas_warn: 'Abgas-Warnung ab', spreizung_tolerance: 'Spreizungs-Toleranz',
+  pressure_min: 'Druck Minimum (rot darunter)', pressure_opt: 'Druck optimal ab (kalt, je nach Gebäudehöhe)',  pressure_max: 'Druck max', pressure_scale: 'Druck Skala bis', abgas_warn: 'Abgas-Warnung ab', spreizung_tolerance: 'Spreizungs-Toleranz',
   expert_edit: 'Parameter bearbeiten erlauben', expert_confirm: 'Vor dem Schreiben nachfragen',
 };
 const SURTR_HELP = {
