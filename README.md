@@ -61,7 +61,7 @@ Entitäten anderer Wolf-Geräte (z. B. Außentemperatur oder Warmwasser-Status v
 ```yaml
 type: custom:surtr-heating-card
 title: Surtr
-theme: ember                 # ember | inferno | muspel | frost | ha
+theme: ember                 # ember | inferno | muspel | gold | aurora | frost | glacier | midnight | ha | light | dark
 default_tab: live            # live | ww | takt | gas | eff | expert
 history_hours: 24
 show_live: true

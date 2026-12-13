@@ -4,7 +4,7 @@
  * https://github.com/muhkuh666/Surtr-Heating-Card
  * MIT © muhkuh666
  */
-const SURTR_VERSION = '0.2.4';
+const SURTR_VERSION = '0.3.0';
 
 /* ------------------------------------------------------------------ *
  * Entity roles – auto detected from ISM7MQTT entity ids
@@ -92,7 +92,13 @@ const SURTR_THEMES = {
   ember:   { a: '#ff5a1f', b: '#ffb020', c: '#e53935', bg1: '#2a0f06', bg2: '#120604' },
   inferno: { a: '#ff2d55', b: '#ff9f0a', c: '#bf1d2d', bg1: '#2b0610', bg2: '#100206' },
   muspel:  { a: '#ff7a00', b: '#ffd60a', c: '#ff3b00', bg1: '#1f1405', bg2: '#0b0702' },
-  frost:   { a: '#4fc3f7', b: '#b3e5fc', c: '#0288d1', bg1: '#06192a', bg2: '#020a12' },
+  glacier: { a: '#4fc3f7', b: '#b3e5fc', c: '#0288d1', bg1: '#06192a', bg2: '#020a12' },
+  gold:    { a: '#ffb938', b: '#ff7a2f', c: '#e53935', bg1: '#3a2410', bg2: '#120d09', fg: '#fff4dc' },
+  aurora:  { a: '#3ee6b0', b: '#3a8dff', c: '#ff6b6b', bg1: '#0d3433', bg2: '#070d14', fg: '#e6fff8' },
+  midnight:{ a: '#f5c542', b: '#e0a92a', c: '#ff6b6b', bg1: '#1a1c22', bg2: '#121418', fg: '#e8eaf0' },
+  frost:   { a: '#2f9bff', b: '#6a5cff', c: '#d93b2b', bg1: '#f4f8fc', bg2: '#e3edf6', fg: '#1b2a38' },
+  dark:    { a: '#ff5a1f', b: '#ffb020', c: '#e53935', bg1: '#22272e', bg2: '#16191e', fg: '#e6e8eb' },
+  light:   { a: '#ff5a1f', b: '#f08c00', c: '#d93b2b', bg1: '#ffffff', bg2: '#f2f4f7', fg: '#1d2229' },
   ha:      { a: 'var(--accent-color, #ff9800)', b: 'var(--primary-color, #03a9f4)', c: 'var(--error-color, #db4437)', bg1: 'var(--ha-card-background, var(--card-background-color, #1c1c1c))', bg2: 'var(--ha-card-background, var(--card-background-color, #1c1c1c))', fg: 'var(--primary-text-color)' },
 };
 
@@ -169,8 +175,10 @@ class SurtrHeatingCard extends HTMLElement {
           { name: 'default_tab', selector: { select: { mode: 'dropdown', options: tabOpts } } },
           { name: 'theme', selector: { select: { mode: 'dropdown', options: [
             { value: 'ember', label: 'Ember (Glut)' }, { value: 'inferno', label: 'Inferno' },
-            { value: 'muspel', label: 'Muspelheim (Gold)' }, { value: 'frost', label: 'Frost (Blau)' },
-            { value: 'ha', label: 'Home-Assistant-Theme' } ] } } },
+            { value: 'muspel', label: 'Muspelheim' },
+            { value: 'gold', label: 'Gold' }, { value: 'aurora', label: 'Nordlicht' }, { value: 'frost', label: 'Frost (hell)' },
+            { value: 'glacier', label: 'Frost (blau)' }, { value: 'midnight', label: 'Midnight (schlicht)' },
+            { value: 'ha', label: 'Automatisch (HA-Theme)' }, { value: 'light', label: 'Hell' }, { value: 'dark', label: 'Dunkel' } ] } } },
         ] },
         { type: 'expandable', name: '', title: 'Reiter & Anzeige', flatten: true, schema: [
           { type: 'grid', name: '', schema: [
@@ -423,7 +431,7 @@ class SurtrHeatingCard extends HTMLElement {
 
   _render() {
     const c = this._config;
-    const th = SURTR_THEMES[c.theme] || SURTR_THEMES.ember;
+    const th = SURTR_THEMES[c.theme === 'auto' ? 'ha' : c.theme] || SURTR_THEMES.ember;
     const an = this._analysis();
     const tabs = this._tabs();
     if (!tabs.includes(this._tab)) this._tab = tabs[0];
@@ -897,6 +905,7 @@ class SurtrHeatingCard extends HTMLElement {
   _css(th) {
     return `
     :host { --s-a:${th.a}; --s-b:${th.b}; --s-c:${th.c}; --s-bg1:${th.bg1}; --s-bg2:${th.bg2};
+      ${th.fg && !th.fg.includes('var(') ? `--primary-text-color:${th.fg}; --secondary-text-color:color-mix(in srgb, ${th.fg} 65%, transparent);` : ''}
       --s-surf:color-mix(in srgb, currentColor 6%, transparent); --s-surf2:color-mix(in srgb, currentColor 10%, transparent); --s-line:color-mix(in srgb, currentColor 12%, transparent);
       --s-ok:#43a047; --s-warn:#f9a825; --s-bad:#e53935; --s-cold:#4fc3f7; }
     ha-card { display:block; border-radius:var(--ha-card-border-radius, 12px); position:relative; overflow:hidden; padding:14px 14px 12px; color:var(--primary-text-color);
