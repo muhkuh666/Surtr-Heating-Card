@@ -4,7 +4,7 @@
  * https://github.com/muhkuh666/Surtr-Heating-Card
  * MIT © muhkuh666
  */
-const SURTR_VERSION = '0.3.1';
+const SURTR_VERSION = '0.3.2';
 
 /* ------------------------------------------------------------------ *
  * Entity roles – auto detected from ISM7MQTT entity ids
@@ -43,28 +43,8 @@ const SURTR_ROLES = {
   leistung_ww:    { d: ['number', 'sensor'], n: 'obere_brennerleistung_warmwasser', l: 'Obere Brennerleistung Warmwasser' },
   leistung_min:   { d: ['number', 'sensor'], n: 'untere_brennerleistung', l: 'Untere Brennerleistung' },
   soll_spreizung: { d: ['number', 'sensor'], n: 'sollspreizung_dt_pumpenregelung', l: 'Soll-Spreizung dT' },
-  pumpe_min:      { d: ['number', 'sensor'], n: 'pumpenleistung_hk_minimal', l: 'Pumpenleistung HK minimal' },
-  pumpe_max:      { d: ['number', 'sensor'], n: 'pumpenleistung_hk_maximal', l: 'Pumpenleistung HK maximal' },
-  pumpen_typ:     { d: ['select', 'sensor'], n: 'typ_pumpenregelung', l: 'Typ Pumpenregelung' },
   tvmax:          { d: ['number', 'sensor'], n: 'kesselmaximaltemperatur_hz_tvmax', l: 'Kesselmaximaltemperatur TV-max' },
 };
-
-// Wolf HG parameter codes (Fachmann → Heizgerät), matched by entity-id suffix
-const SURTR_HG = {
-  schaltdifferenz_brenner: '01', untere_brennerleistung: '02', obere_brennerleistung_warmwasser: '03', obere_brennerleistung_heizung: '04',
-  nachlaufzeit_kesselkreispumpen: '07', kesselmaximaltemperatur_hz_tvmax: '08', brennertaktsperre_heizbetrieb: '09', ebusadresse: '10',
-  gasart: '12', funktion_eingang_e1: '13', funktion_ausgang_a1: '14', speicherhysterese: '15', pumpenleistung_hk_minimal: '16',
-  pumpenleistung_hk_maximal: '17', nachlaufzeit_speicherladepumpe: '19', max_speicherladezeit: '20', kesselminimaltemperatur_tkmin: '21',
-  kesselmaximaltemperatur_tkmax: '22', kesseluebertemperatur_bei_speicherladung: '25', laufzeit_brennerhysterese: '33', ebus_einspeisung: '34',
-  typ_pumpenregelung: '37', sollspreizung_dt_pumpenregelung: '38', zeit_softstart: '39', anlagenkonfiguration: '40', drehzahl_zhp_ww: '41',
-  hysterese_sammler: '42', kesseluebertemperatur_sammler: '46', funktion_eingang_e3: '56', funktion_eingang_e4: '57', funktion_ausgang_a3: '58',
-  funktion_ausgang_a4: '59', minimale_schalthysterese_brenner: '60', ww_regelung: '61',
-};
-function surtrHG(id) {
-  if (!id) return '';
-  for (const [k, v] of Object.entries(SURTR_HG)) if (id.endsWith('_' + k)) return 'HG' + v;
-  return '';
-}
 
 const SURTR_UNKNOWN = ['unknown', 'unavailable', 'unbekannt', 'none', ''];
 const SURTR_ON = ['on', 'ein', 'an', 'true', '1', 'aktiv', 'heizbetrieb'];
@@ -168,7 +148,7 @@ function surtrParamGroup(id) {
   const n = id.split('.')[1];
   if (/brenner|taktsperre|softstart/.test(n)) return 'Brenner';
   if (/speicher|warmwasser/.test(n)) return 'Warmwasser';
-  if (/pumpe|spreizung|nachlauf|zhp/.test(n)) return 'Pumpen';
+  if (/pumpe|spreizung|nachlauf/.test(n)) return 'Pumpen';
   if (/temperatur|tkmin|tkmax|tvmax|sammler/.test(n)) return 'Kessel';
   return 'System';
 }
@@ -793,14 +773,13 @@ class SurtrHeatingCard extends HTMLElement {
         <div class="bars">${an.buckets.map((b) => `<div class="b" title="${new Date(b.t).getHours()}:00 – ${b.v} Starts"><i style="height:${(b.v / mx) * 100}%" class="${b.v >= 4 ? 'bad' : b.v >= 2 ? 'warn' : ''}"></i><span>${b.v || ''}</span></div>`).join('')}</div>
         <div class="bx"><span>-24 h</span><span>-12 h</span><span>jetzt</span></div></div>`;
     }
-    const pr = ['taktsperre', 'hyst_laufzeit', 'schaltdiff', 'leistung_hz', 'leistung_min', 'leistung_ww', 'pumpen_typ', 'pumpe_min', 'pumpe_max', 'soll_spreizung']
+    const pr = ['taktsperre', 'hyst_laufzeit', 'schaltdiff', 'leistung_hz', 'leistung_min', 'leistung_ww']
       .filter((k) => this._st(k) != null)
-      .map((k) => { const v = this._num(k); const hg = surtrHG(this._id(k));
-        return `<div class="prow" data-more="${this._id(k)}"><span>${hg ? `<em class="hg">${hg}</em>` : ''}${SURTR_ROLES[k].l}</span><b>${v == null ? this._esc(this._st(k)) : this._fmt(v, 0) + ' ' + this._esc(this._unit(k))}</b></div>`; }).join('');
+      .map((k) => `<div class="prow" data-more="${this._id(k)}"><span>${SURTR_ROLES[k].l}</span><b>${this._fmt(this._num(k), 0)} ${this._esc(this._unit(k))}</b></div>`).join('');
     return `<div class="takt"><div class="gwrap">${gauge}</div><div class="tiles">${tiles}</div></div>
       ${bars}
       ${pr ? `<div class="params"><div class="ph"><ha-icon icon="mdi:tune"></ha-icon>Takt-relevante Parameter</div>${pr}
-        <div class="tip">Kurze Läufe entstehen meist, wenn der Brenner schon mit kleinster Leistung (HG02) mehr Wärme liefert, als das Haus abnimmt, oder wenn zu wenig Wasser fließt (HG16/HG37, geschlossene Thermostatventile). Immer nur einen Wert ändern und einige Tage im Reiter Effizienz vergleichen.</div></div>` : ''}`;
+        <div class="tip">Längere Brennerlaufzeiten erreicht man u. a. mit höherer Taktsperre, größerer Schaltdifferenz oder niedrigerer oberer Brennerleistung Heizung. Änderungen bitte schrittweise vornehmen und hier vergleichen.</div></div>` : ''}`;
   }
 
   /* ---------------- tab: gas ---------------- */
@@ -902,13 +881,10 @@ class SurtrHeatingCard extends HTMLElement {
       if (c.hide_unknown && SURTR_UNKNOWN.includes(String(s.state).toLowerCase())) continue;
       (groups[surtrParamGroup(id)] = groups[surtrParamGroup(id)] || []).push(s);
     }
-    const hgn = (s) => parseInt((surtrHG(s.entity_id) || 'HG99').slice(2), 10);
-    Object.values(groups).forEach((g) => g.sort((a, b) => hgn(a) - hgn(b)));
     const order = ['Brenner', 'Kessel', 'Pumpen', 'Warmwasser', 'System'];
     const row = (s) => {
       const id = s.entity_id;
-      const hg = surtrHG(id);
-      const name = (hg ? `<em class="hg">${hg}</em>` : '') + this._esc(this._paramName(s));
+      const name = this._esc(this._paramName(s));
       const unit = this._esc(s.attributes.unit_of_measurement || '');
       if (!c.expert_edit) return `<div class="prow" data-more="${id}"><span>${name}</span><b>${this._esc(s.state)} ${unit}</b></div>`;
       let input;
@@ -1070,8 +1046,7 @@ class SurtrHeatingCard extends HTMLElement {
     .ph ha-icon { --mdc-icon-size:16px; }
     .prow { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 0; font-size:.82em; border-bottom:1px solid var(--s-surf); cursor:pointer; }
     .prow:last-child { border-bottom:0; }
-    .prow span { opacity:.75; }
-    .prow .hg { display:inline-block; font-style:normal; font-size:.78em; font-weight:700; font-variant-numeric:tabular-nums; padding:1px 5px; margin-right:6px; border-radius:5px; color:var(--s-b); background:color-mix(in srgb, var(--s-a) 16%, transparent); border:1px solid color-mix(in srgb, var(--s-a) 35%, transparent); } .prow b { font-weight:600; white-space:nowrap; }
+    .prow span { opacity:.75; } .prow b { font-weight:600; white-space:nowrap; }
     .prow.edit { cursor:default; }
     .ctl { display:flex; align-items:center; gap:4px; }
     .ctl input, .ctl select { width:70px; background:var(--s-surf2); color:inherit; border:1px solid var(--s-line); border-radius:6px; padding:4px 6px; font:inherit; }
